@@ -1,0 +1,34 @@
+# Build artifacts
+macos/build/
+windows/bin/
+windows/obj/
+windows/dist/
+
+# Local user configuration (keep config.example.json tracked)
+config.json
+
+# Release & packaging outputs
+*.zip
+SHA256SUMS.txt
+
+# OS & editor clutter
+.DS_Store
+._*
+Thumbs.db
+Desktop.ini
+*.tmp
+*.bak
+*.swp
+*.swo
+*.log
+.vscode/
+.idea/
+*.user
+*.suo
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/

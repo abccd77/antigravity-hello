@@ -1,0 +1,54 @@
+{
+  "schemaVersion": "1.0.0",
+  "greeting": "hello",
+  "separator": ", ",
+  "userName": "abccd",
+  "subtitle": "",
+  "preset": "hello",
+  "palette": "google",
+  "theme": "auto",
+  "demoMode": false,
+  "autoStart": true,
+  "sound": {
+    "enabled": false,
+    "volume": 0.35
+  },
+  "launchTarget": {
+    "enabled": true,
+    "macos": {
+      "bundleId": "com.google.antigravity",
+      "appPath": "/Applications/Antigravity.app",
+      "fallbackAppPaths": [
+        "/Applications/Antigravity IDE.app",
+        "~/Applications/Antigravity.app"
+      ]
+    },
+    "windows": {
+      "executableName": "Antigravity.exe",
+      "installPaths": [
+        "%LOCALAPPDATA%\\Programs\\Antigravity\\Antigravity.exe",
+        "%PROGRAMFILES%\\Antigravity\\Antigravity.exe"
+      ]
+    }
+  },
+  "timings": {
+    "desktopBlurMs": 350,
+    "writingMs": 2150,
+    "writeHoldMs": 300,
+    "morphMs": 1000,
+    "logoHoldMs": 450,
+    "enterAntigravityMs": 1050
+  },
+  "glass": {
+    "nativeBlurMaterial": "hudWindow",
+    "backdropOpacity": 0.78,
+    "enterBackdropOpacity": 0.38,
+    "specularIntensity": 1.0
+  },
+  "behavior": {
+    "allowEscToCancel": true,
+    "allowClickToSkip": false,
+    "reducedMotion": "system",
+    "failsafeTimeoutMs": 15000
+  }
+}

@@ -1,0 +1,185 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  macos:
+    name: macOS (arm64) Build & Audit
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate JSON files
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          for rel in ("config.example.json", "core/logo-spec.json"):
+              path = Path(rel)
+              if not path.is_file():
+                  raise SystemExit(f"Missing required JSON file: {rel}")
+              with path.open("r", encoding="utf-8") as fh:
+                  json.load(fh)
+              print(f"[ok] Valid JSON: {rel}")
+          PY
+
+      - name: Audit core/ for zero external CDN or network URLs
+        run: |
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+
+          url_pattern = re.compile(r"https?://[^\s'\"`<>)]+", re.IGNORECASE)
+          allowed_hosts = ("antigravity-hello.local", "www.w3.org/2000/svg")
+          violations = []
+
+          for path in sorted(Path("core").rglob("*")):
+              if not path.is_file():
+                  continue
+              text = path.read_text(encoding="utf-8", errors="ignore")
+              in_block_comment = False
+              for lineno, raw_line in enumerate(text.splitlines(), start=1):
+                  stripped = raw_line.strip()
+                  if in_block_comment:
+                      if "*/" in stripped:
+                          in_block_comment = False
+                      continue
+                  if stripped.startswith("/*"):
+                      if "*/" not in stripped:
+                          in_block_comment = True
+                      continue
+                  if stripped.startswith(("//", "*", "<!--")):
+                      continue
+
+                  for match in url_pattern.finditer(raw_line):
+                      url = match.group(0)
+                      if any(host in url.lower() for host in allowed_hosts):
+                          continue
+                      violations.append(f"{path}:{lineno}: {url}")
+
+          if violations:
+              print("External URL(s) detected in core/:")
+              for item in violations:
+                  print(f"  - {item}")
+              raise SystemExit(1)
+
+          print("[ok] Zero external http(s) links found in core/")
+          PY
+
+      - name: Build AntigravityHello.app
+        run: |
+          chmod +x macos/build.sh
+          ./macos/build.sh
+
+      - name: Verify app bundle & ad-hoc code signature
+        run: |
+          test -d macos/build/AntigravityHello.app
+          test -f macos/build/AntigravityHello.app/Contents/Resources/core/index.html
+          codesign --verify --deep --strict macos/build/AntigravityHello.app
+
+      - name: Smoke-check CLI --help
+        run: |
+          ./macos/build/AntigravityHello.app/Contents/MacOS/AntigravityHello --help
+
+      - name: Test scripts/configure.py on temp config
+        run: |
+          TMP_CFG="${RUNNER_TEMP}/ag-hello-ci-config.json"
+          rm -f "${TMP_CFG}"
+          python3 scripts/configure.py \
+            --config "${TMP_CFG}" \
+            --name "CIUser" \
+            --theme dark \
+            --speed fast
+          python3 scripts/configure.py --config "${TMP_CFG}" --show --json
+          python3 - "${TMP_CFG}" <<'PY'
+          import json
+          import sys
+          from pathlib import Path
+
+          cfg = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+          assert cfg["userName"] == "CIUser", cfg
+          assert cfg["theme"] == "dark", cfg
+          assert cfg["timings"]["writingMs"] == 1700, cfg
+          print("[ok] configure.py round-trip verified")
+          PY
+          rm -f "${TMP_CFG}"
+
+      - name: Package macOS artifact
+        run: |
+          ditto -c -k --sequesterRsrc --keepParent \
+            macos/build/AntigravityHello.app \
+            AntigravityHello-macos-arm64.zip
+
+      - name: Upload AntigravityHello-macos-arm64.zip
+        uses: actions/upload-artifact@v4
+        with:
+          name: AntigravityHello-macos-arm64
+          path: AntigravityHello-macos-arm64.zip
+          if-no-files-found: error
+
+  windows:
+    name: Windows (x64) Build & Audit
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 8 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Build self-contained AntigravityHello.exe
+        shell: pwsh
+        run: |
+          .\windows\build.ps1 -SelfContained
+
+      - name: Verify executable and bundled core assets
+        shell: pwsh
+        run: |
+          $exe = "windows\dist\AntigravityHello\AntigravityHello.exe"
+          $coreIndex = "windows\dist\AntigravityHello\core\index.html"
+          if (-not (Test-Path $exe)) {
+              throw "Missing built binary: $exe"
+          }
+          if (-not (Test-Path $coreIndex)) {
+              throw "Missing bundled core asset: $coreIndex"
+          }
+          Write-Host "[ok] Verified $exe and $coreIndex"
+
+      - name: Test windows/configure.ps1 -Show on temp config
+        shell: pwsh
+        run: |
+          $tmpCfg = Join-Path $env:RUNNER_TEMP "ag-hello-ci-config.json"
+          if (Test-Path $tmpCfg) { Remove-Item -Force $tmpCfg }
+          .\windows\configure.ps1 -ConfigPath $tmpCfg -Show
+
+      - name: Package Windows artifact
+        shell: pwsh
+        run: |
+          Compress-Archive `
+            -Path "windows\dist\AntigravityHello" `
+            -DestinationPath "AntigravityHello-windows-x64.zip" `
+            -Force
+
+      - name: Upload AntigravityHello-windows-x64.zip
+        uses: actions/upload-artifact@v4
+        with:
+          name: AntigravityHello-windows-x64
+          path: AntigravityHello-windows-x64.zip
+          if-no-files-found: error

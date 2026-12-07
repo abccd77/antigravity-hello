@@ -1,0 +1,178 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Optional release tag name (e.g. v1.0.0). Leave empty for a dry-run build."
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build-macos:
+    name: Build macOS (arm64) Portable Release
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build AntigravityHello.app
+        run: |
+          chmod +x macos/build.sh
+          ./macos/build.sh
+
+      - name: Verify bundle & signature
+        run: |
+          test -d macos/build/AntigravityHello.app
+          codesign --verify --deep --strict macos/build/AntigravityHello.app
+
+      - name: Stage and zip macOS portable release
+        run: |
+          STAGE_DIR="${RUNNER_TEMP}/AntigravityHello-macos-arm64"
+          rm -rf "${STAGE_DIR}"
+          mkdir -p "${STAGE_DIR}"
+
+          cp -R macos/build/AntigravityHello.app "${STAGE_DIR}/AntigravityHello.app"
+          cp macos/install.sh "${STAGE_DIR}/install.sh"
+          cp macos/uninstall.sh "${STAGE_DIR}/uninstall.sh"
+          cp macos/configure.sh "${STAGE_DIR}/configure.sh"
+          mkdir -p "${STAGE_DIR}/scripts"
+          cp scripts/configure.py "${STAGE_DIR}/scripts/configure.py"
+          cp README.md "${STAGE_DIR}/README.md"
+          cp LICENSE "${STAGE_DIR}/LICENSE"
+          chmod +x "${STAGE_DIR}/install.sh" "${STAGE_DIR}/uninstall.sh" "${STAGE_DIR}/configure.sh" "${STAGE_DIR}/scripts/configure.py"
+
+          ditto -c -k --sequesterRsrc "${STAGE_DIR}" AntigravityHello-macos-arm64.zip
+
+      - name: Upload macOS release zip
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-macos-arm64
+          path: AntigravityHello-macos-arm64.zip
+          if-no-files-found: error
+
+  build-windows:
+    name: Build Windows (x64) Portable Release
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 8 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Build self-contained Windows package
+        shell: pwsh
+        run: |
+          .\windows\build.ps1 -SelfContained
+          if (-not (Test-Path "windows\dist\AntigravityHello\AntigravityHello.exe")) {
+              throw "Missing windows\dist\AntigravityHello\AntigravityHello.exe"
+          }
+          if (-not (Test-Path "windows\dist\AntigravityHello\core\index.html")) {
+              throw "Missing windows\dist\AntigravityHello\core\index.html"
+          }
+
+      - name: Stage and zip Windows portable release
+        shell: pwsh
+        run: |
+          $stageDir = Join-Path $env:RUNNER_TEMP "AntigravityHello-windows-x64"
+          if (Test-Path $stageDir) { Remove-Item -Recurse -Force $stageDir }
+          New-Item -ItemType Directory -Force -Path $stageDir | Out-Null
+
+          Copy-Item -Recurse -Force "windows\dist\AntigravityHello" (Join-Path $stageDir "AntigravityHello")
+          Copy-Item -Force "windows\install.ps1" (Join-Path $stageDir "install.ps1")
+          Copy-Item -Force "windows\uninstall.ps1" (Join-Path $stageDir "uninstall.ps1")
+          Copy-Item -Force "windows\configure.ps1" (Join-Path $stageDir "configure.ps1")
+          Copy-Item -Force "README.md" (Join-Path $stageDir "README.md")
+          Copy-Item -Force "LICENSE" (Join-Path $stageDir "LICENSE")
+
+          Compress-Archive `
+            -Path (Join-Path $stageDir "*") `
+            -DestinationPath "AntigravityHello-windows-x64.zip" `
+            -Force
+
+      - name: Upload Windows release zip
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-windows-x64
+          path: AntigravityHello-windows-x64.zip
+          if-no-files-found: error
+
+  publish-release:
+    name: Generate Checksums & Publish GitHub Release
+    runs-on: ubuntu-latest
+    needs:
+      - build-macos
+      - build-windows
+    permissions:
+      contents: write
+    steps:
+      - name: Download release artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Generate SHA256SUMS.txt
+        working-directory: release-assets
+        run: |
+          ls -lh
+          sha256sum AntigravityHello-macos-arm64.zip AntigravityHello-windows-x64.zip > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Upload checksums artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-checksums
+          path: release-assets/SHA256SUMS.txt
+          if-no-files-found: error
+
+      - name: Determine release tag
+        id: release_meta
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            echo "tag=${GITHUB_REF_NAME}" >> "${GITHUB_OUTPUT}"
+            echo "should_publish=true" >> "${GITHUB_OUTPUT}"
+          elif [[ -n "${INPUT_TAG}" ]]; then
+            echo "tag=${INPUT_TAG}" >> "${GITHUB_OUTPUT}"
+            echo "should_publish=true" >> "${GITHUB_OUTPUT}"
+          else
+            echo "tag=" >> "${GITHUB_OUTPUT}"
+            echo "should_publish=false" >> "${GITHUB_OUTPUT}"
+          fi
+
+      - name: Publish GitHub Release
+        if: steps.release_meta.outputs.should_publish == 'true'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.release_meta.outputs.tag }}
+          name: Antigravity Hello ${{ steps.release_meta.outputs.tag }}
+          generate_release_notes: true
+          body: |
+            ## Antigravity Hello ${{ steps.release_meta.outputs.tag }}
+
+            A 100% offline, zero-injection frosted-glass welcome splash & cold-launch companion for Google Antigravity on macOS and Windows.
+
+            ### Downloads
+            - **macOS (Apple Silicon, macOS 13+)**: `AntigravityHello-macos-arm64.zip` — includes `AntigravityHello.app`, `install.sh`, `uninstall.sh`, `configure.sh`, `README.md`, and `LICENSE`.
+            - **Windows (x64, Self-Contained, Windows 10/11)**: `AntigravityHello-windows-x64.zip` — includes `AntigravityHello/`, `install.ps1`, `uninstall.ps1`, `configure.ps1`, `README.md`, and `LICENSE`.
+            - **Verification**: `SHA256SUMS.txt`
+
+            ### Highlights
+            - 3 Animation Styles (`Hello`, `Orbit`, `Horizon`) & 4 Theme-Aware Palettes (`Google`, `Silver/Graphite`, `Aurora`, `Sunset`)
+            - Cold-launch daemon + subtle bottom-right corner button for instant live Studio Settings
+            - 100% offline — zero external network requests, zero modification of `Antigravity.app` / `Antigravity.exe`
+          files: |
+            release-assets/AntigravityHello-macos-arm64.zip
+            release-assets/AntigravityHello-windows-x64.zip
+            release-assets/SHA256SUMS.txt

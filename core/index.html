@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Antigravity Hello</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <main id="stage-root" aria-label="Antigravity Hello Animation">
+    <!-- Standalone Browser Demo Preview simulated backdrop (completely hidden in native macOS/Windows mode) -->
+    <div id="demo-backdrop-stack" aria-hidden="true">
+      <div id="demo-desktop-layer">
+        <div class="desktop-orb orb-1"></div>
+        <div class="desktop-orb orb-2"></div>
+        <div class="desktop-orb orb-3"></div>
+        <div class="demo-menubar">
+          <span>&#63743;&nbsp;&nbsp;Finder&nbsp;&nbsp;&nbsp;File&nbsp;&nbsp;&nbsp;Edit&nbsp;&nbsp;&nbsp;View</span>
+          <span>Antigravity Hello Preview</span>
+        </div>
+        <div class="demo-desktop-win"></div>
+        <div class="demo-dock">
+          <div class="demo-dock-icon i-blue"></div>
+          <div class="demo-dock-icon"></div>
+          <div class="demo-dock-icon i-green"></div>
+          <div class="demo-dock-icon i-yellow"></div>
+          <div class="demo-dock-icon i-red"></div>
+          <div class="demo-dock-icon"></div>
+        </div>
+      </div>
+
+      <div id="demo-antigravity-layer">
+        <div class="agy-topbar">
+          <div class="agy-traffic">
+            <span class="agy-dot r"></span>
+            <span class="agy-dot y"></span>
+            <span class="agy-dot g"></span>
+          </div>
+          <div class="agy-title">Antigravity — Workspace</div>
+          <div style="width: 48px;"></div>
+        </div>
+        <div class="agy-body">
+          <div class="agy-sidebar">
+            <div class="agy-code-line" style="width: 64%;"></div>
+            <div class="agy-code-line c-blue" style="width: 82%;"></div>
+            <div class="agy-code-line" style="width: 58%;"></div>
+            <div class="agy-code-line" style="width: 74%;"></div>
+            <div class="agy-code-line" style="width: 48%;"></div>
+            <div class="agy-code-line" style="width: 68%;"></div>
+          </div>
+          <div class="agy-editor">
+            <div class="agy-code-line c-blue" style="width: 42%;"></div>
+            <div class="agy-code-line" style="width: 76%;"></div>
+            <div class="agy-code-line c-green" style="width: 62%;"></div>
+            <div class="agy-code-line" style="width: 84%;"></div>
+            <div class="agy-code-line c-yellow" style="width: 54%;"></div>
+            <div class="agy-code-line" style="width: 70%;"></div>
+            <div class="agy-code-line c-red" style="width: 46%;"></div>
+            <div class="agy-code-line" style="width: 80%;"></div>
+            <div class="agy-code-line c-blue" style="width: 58%;"></div>
+          </div>
+          <div class="agy-agent-pane">
+            <div class="agy-agent-card">
+              <div class="agy-agent-badge">
+                <span class="agy-agent-badge-dot"></span>
+                <span>Antigravity</span>
+              </div>
+              <div id="demo-agy-greeting">Welcome back, abccd. Ready when you are.</div>
+            </div>
+            <div class="agy-prompt-box">Ask Antigravity anything...</div>
+          </div>
+        </div>
+      </div>
+
+      <div id="demo-frost-veil"></div>
+    </div>
+
+    <!-- Subtle frosted micro-grain & luminous 1px Apple glass inner bevel (native & demo mode) -->
+    <div id="frost-grain" aria-hidden="true"></div>
+    <div id="glass-sheen" aria-hidden="true"></div>
+
+    <!-- High-DPI 3D Liquid Glass & Multi-Preset rendering surfaces -->
+    <canvas id="glass-canvas" class="render-canvas"></canvas>
+    <canvas id="preset-canvas" class="render-canvas"></canvas>
+    <canvas id="emblem-canvas" class="render-canvas"></canvas>
+
+    <!-- Whisper-subtle hover-only Settings gear in native splash mode (invisible until hovered) -->
+    <button id="native-settings-trigger" type="button" aria-label="Customize Antigravity Hello" title="Customize (⌘,)">⚙</button>
+
+    <!-- Visual Studio Settings & Live Playground Drawer (Native --settings + Browser Playground) -->
+    <aside id="studio-panel" aria-label="Customize Antigravity Hello">
+      <div class="studio-header">
+        <div>
+          <div class="studio-title">Antigravity Hello</div>
+          <div class="studio-sub">Live Studio &amp; Settings</div>
+        </div>
+        <button id="studio-close" class="hud-btn studio-icon-btn" type="button" title="Close">✕</button>
+      </div>
+
+      <div class="studio-body">
+        <div class="studio-field">
+          <label for="st-name">Name <span class="studio-hint">(English / ASCII)</span></label>
+          <input id="st-name" class="studio-input" type="text" value="abccd" placeholder="e.g. abccd" maxlength="28" spellcheck="false" autocomplete="off" />
+        </div>
+
+        <div class="studio-field">
+          <label for="st-greeting">Greeting</label>
+          <div class="studio-inline">
+            <input id="st-greeting" class="studio-input" type="text" value="hello" maxlength="24" spellcheck="false" autocomplete="off" />
+            <button id="st-greeting-auto" class="hud-btn studio-chip" type="button" title="Time-of-day auto greeting">Auto</button>
+          </div>
+        </div>
+
+        <div class="studio-field">
+          <label for="st-subtitle">Subtitle <span class="studio-hint">(optional)</span></label>
+          <div class="studio-inline">
+            <input id="st-subtitle" class="studio-input" type="text" value="" placeholder="None (minimal)" maxlength="48" spellcheck="false" autocomplete="off" />
+            <button id="st-subtitle-auto" class="hud-btn studio-chip" type="button" title="Offline curated tagline">Quote</button>
+          </div>
+        </div>
+
+        <div class="studio-field">
+          <label>Animation Style</label>
+          <div class="studio-seg" id="st-preset-group">
+            <button class="studio-seg-btn active" data-preset="hello" type="button">Hello</button>
+            <button class="studio-seg-btn" data-preset="orbit" type="button">Orbit</button>
+            <button class="studio-seg-btn" data-preset="horizon" type="button">Horizon</button>
+          </div>
+        </div>
+
+        <div class="studio-field">
+          <label>Color Palette</label>
+          <div class="studio-seg" id="st-palette-group">
+            <button class="studio-seg-btn active" data-palette="google" type="button"><span class="swatch sw-google"></span>Google</button>
+            <button class="studio-seg-btn" data-palette="monochrome" type="button"><span class="swatch sw-mono"></span>Silver</button>
+            <button class="studio-seg-btn" data-palette="aurora" type="button"><span class="swatch sw-aurora"></span>Aurora</button>
+            <button class="studio-seg-btn" data-palette="sunset" type="button"><span class="swatch sw-sunset"></span>Sunset</button>
+          </div>
+        </div>
+
+        <div class="studio-row-2">
+          <div class="studio-field">
+            <label>Theme</label>
+            <div class="studio-seg" id="st-theme-group">
+              <button class="studio-seg-btn active" data-theme="auto" type="button">Auto</button>
+              <button class="studio-seg-btn" data-theme="dark" type="button">Dark</button>
+              <button class="studio-seg-btn" data-theme="light" type="button">Light</button>
+            </div>
+          </div>
+
+          <div class="studio-field">
+            <label>Speed</label>
+            <div class="studio-seg" id="st-speed-group">
+              <button class="studio-seg-btn" data-speed="fast" type="button">Fast</button>
+              <button class="studio-seg-btn active" data-speed="normal" type="button">Normal</button>
+              <button class="studio-seg-btn" data-speed="slow" type="button">Slow</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="studio-toggle-row">
+          <div>
+            <div class="studio-toggle-label">Crystalline Chime</div>
+            <div class="studio-hint">Offline Web Audio glass chord</div>
+          </div>
+          <label class="studio-switch">
+            <input id="st-sound" type="checkbox" />
+            <span class="studio-slider"></span>
+          </label>
+        </div>
+      </div>
+
+      <div class="studio-footer">
+        <button id="st-replay" class="hud-btn" type="button">Replay</button>
+        <button id="st-save-native" class="hud-btn studio-primary native-only" type="button">Save &amp; Apply</button>
+        <button id="st-copy-json" class="hud-btn studio-primary browser-only" type="button">Copy JSON</button>
+        <button id="st-download-json" class="hud-btn browser-only" type="button">Download</button>
+      </div>
+      <div id="studio-toast" class="studio-toast" role="status" aria-live="polite"></div>
+    </aside>
+
+    <!-- Standalone Browser Demo Preview HUD -->
+    <section id="demo-hud" aria-label="Demo Preview Controls">
+      <div class="hud-row">
+        <button id="hud-replay" class="hud-btn" type="button">Replay</button>
+        <button id="hud-play-pause" class="hud-btn" type="button">Pause</button>
+        <div class="hud-input-wrap">
+          <span class="hud-input-label">name:</span>
+          <input id="hud-name-input" type="text" value="abccd" maxlength="24" spellcheck="false" autocomplete="off" aria-label="Custom Name" />
+        </div>
+        <div class="hud-divider"></div>
+        <button class="hud-btn hud-stage-btn" data-stage="desktop-blur" data-p="0.8" type="button">1 Blur</button>
+        <button class="hud-btn hud-stage-btn" data-stage="writing" data-p="0.58" type="button">2 Intro</button>
+        <button class="hud-btn hud-stage-btn" data-stage="morphing" data-p="0.48" type="button">3 Morph</button>
+        <button class="hud-btn hud-stage-btn" data-stage="logo-hold" data-p="0.5" type="button">4 Logo</button>
+        <button class="hud-btn hud-stage-btn" data-stage="enter-antigravity" data-p="0.45" type="button">5 Enter</button>
+        <div class="hud-divider"></div>
+        <button id="hud-studio-toggle" class="hud-btn active" type="button">Customize</button>
+        <button id="hud-theme-toggle" class="hud-btn" type="button">Theme</button>
+        <button id="hud-hide" class="hud-btn" type="button" title="Press H to toggle">Hide</button>
+      </div>
+      <div class="hud-scrubber-row">
+        <input id="hud-scrubber" type="range" min="0" max="1000" value="0" step="1" aria-label="Timeline Scrubber" />
+        <span id="hud-stage-badge" class="hud-stage-badge">desktop-blur · 0%</span>
+      </div>
+    </section>
+  </main>
+
+  <!-- 100% local, zero-CDN scripts -->
+  <script src="./svg-path-parser.js"></script>
+  <script src="./cursive-font.js"></script>
+  <script src="./presets.js"></script>
+  <script src="./sound-engine.js"></script>
+  <script src="./glass-renderer.js"></script>
+  <script src="./morph-engine.js"></script>
+  <script src="./bridge.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
