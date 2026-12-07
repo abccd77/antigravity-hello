@@ -63,34 +63,34 @@ private final class MinimalistSatinGlassView: NSView {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         if isDark {
-            // Whisper-clean obsidian satin glaze complementing `.fullScreenUI` without muddiness.
+            // Solid Antigravity dark interior surface (#13151B) so desktop never bleeds through.
             satinTintLayer.backgroundColor = NSColor(
-                calibratedRed: 14.0 / 255.0,
-                green: 16.0 / 255.0,
-                blue: 22.0 / 255.0,
-                alpha: 0.28
+                calibratedRed: 19.0 / 255.0,
+                green: 21.0 / 255.0,
+                blue: 27.0 / 255.0,
+                alpha: 1.0
             ).cgColor
             vignetteLayer.colors = [
-                NSColor(calibratedWhite: 1.0, alpha: 0.025).cgColor,
+                NSColor(calibratedWhite: 1.0, alpha: 0.024).cgColor,
                 NSColor(calibratedRed: 0.05, green: 0.06, blue: 0.09, alpha: 0.0).cgColor,
-                NSColor(calibratedRed: 0.025, green: 0.032, blue: 0.055, alpha: 0.14).cgColor
+                NSColor(calibratedRed: 0.025, green: 0.032, blue: 0.055, alpha: 0.16).cgColor
             ]
-            // Ultra-delicate 1.6% fine silk matte frost grain (never dirty static).
-            silkGrainLayer.opacity = 0.016
+            // Ultra-delicate 1.4% fine silk matte micro-grain (never dirty static).
+            silkGrainLayer.opacity = 0.014
         } else {
-            // Whisper-clean gallery alabaster satin glaze for Light Mode.
+            // Solid Antigravity light interior surface (#F6F8FC) so desktop never bleeds through.
             satinTintLayer.backgroundColor = NSColor(
                 calibratedRed: 246.0 / 255.0,
                 green: 248.0 / 255.0,
                 blue: 252.0 / 255.0,
-                alpha: 0.34
+                alpha: 1.0
             ).cgColor
             vignetteLayer.colors = [
-                NSColor(calibratedWhite: 1.0, alpha: 0.09).cgColor,
+                NSColor(calibratedWhite: 1.0, alpha: 0.08).cgColor,
                 NSColor(calibratedWhite: 1.0, alpha: 0.0).cgColor,
                 NSColor(calibratedRed: 0.80, green: 0.84, blue: 0.91, alpha: 0.08).cgColor
             ]
-            silkGrainLayer.opacity = 0.013
+            silkGrainLayer.opacity = 0.011
         }
         CATransaction.commit()
     }
@@ -635,23 +635,21 @@ final class OverlayWindow: NSWindow {
 
         startTransitionAnimation(duration: totalSeconds, tick: { [weak self] p in
             guard let self, !self.isDismissing else { return }
-            let eased = Self.easeOutExpoSoft(p)
 
             if self.stayOpen {
-                // Stay-open demo mode eases softly into a calm frosted glass settle + hint pill.
-                self.satinGlassView.alphaValue = CGFloat(1.0 - 0.45 * eased)
-                self.glassRimView.alphaValue = CGFloat(1.0 - 0.35 * eased)
-                self.visualEffectView.alphaValue = CGFloat(1.0 - 0.28 * eased)
+                // Stay-open demo mode keeps Antigravity's calm interior surface (no desktop bleed-through).
+                self.satinGlassView.alphaValue = 1.0
+                self.glassRimView.alphaValue = 1.0
+                self.visualEffectView.alphaValue = 1.0
                 self.hintPill?.alphaValue = CGFloat(0.92 * Self.easeInOutSine(max(0.0, (p - 0.25) / 0.75)))
                 self.alphaValue = 1.0
             } else {
-                // Pure continuous Apple ease-out: satin veil lightens slightly ahead so Antigravity
-                // visibly emerges through translucent frosted glass before settling cleanly to 0.0.
-                let veilFade = Self.easeOutExpoSoft(min(1.0, p / 0.86))
-                let windowFade = Self.easeInOutSine(max(0.0, (p - 0.14) / 0.86))
-                self.satinGlassView.alphaValue = CGFloat(1.0 - veilFade)
-                self.glassRimView.alphaValue = CGFloat(1.0 - veilFade)
-                self.visualEffectView.alphaValue = CGFloat(1.0 - 0.22 * eased)
+                // Single continuous cross-dissolve directly from Antigravity's interior surface into
+                // the live Antigravity workspace — never drops satinGlassView first to expose desktop.
+                let windowFade = Self.easeInOutSine(max(0.0, (p - 0.10) / 0.90))
+                self.satinGlassView.alphaValue = 1.0
+                self.glassRimView.alphaValue = 1.0
+                self.visualEffectView.alphaValue = 1.0
                 self.alphaValue = CGFloat(1.0 - windowFade)
             }
         }, completion: { [weak self] in

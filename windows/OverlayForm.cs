@@ -30,8 +30,6 @@ public sealed class OverlayForm : Form
     private double _boundsDurationSec = 0.25;
 
     private bool _hasRevealed;
-    private bool _isInDesktopBlurFade;
-    private bool _isInStage4Transition;
     private bool _isDismissing;
     private bool _isClickThrough;
 
@@ -164,15 +162,11 @@ public sealed class OverlayForm : Form
             ref darkFlag,
             sizeof(int));
 
-        // Extend DWM glass frame into the entire client area so Acrylic/Mica renders behind transparent WebView2.
-        var margins = new NativeMethods.MARGINS
-        {
-            LeftWidth = -1,
-            RightWidth = -1,
-            TopHeight = -1,
-            BottomHeight = -1
-        };
-        _ = NativeMethods.DwmExtendFrameIntoClientArea(Handle, ref margins);
+        // Use Antigravity's native interior surface color (#13151B dark / #F6F8FC light)
+        // instead of desktop-bleeding Acrylic so the transition into Antigravity is seamless.
+        BackColor = isDark
+            ? Color.FromArgb(19, 21, 27)
+            : Color.FromArgb(246, 248, 252);
 
         // Windows 11 native rounded corners (8px continuous corner preference).
         int cornerPref = NativeMethods.DWMWCP_ROUND;
@@ -183,75 +177,23 @@ public sealed class OverlayForm : Form
             sizeof(int));
         ResolvedCornerRadiusPx = cornerHr == 0 ? 8 : 0;
 
-        // Subtle translucent glass border matching theme (Windows 11 22000+).
-        int borderColor = isDark ? 0x0033302B : 0x00E8E2DC; // COLORREF (0x00BBGGRR)
+        // Subtle hairline border matching theme (Windows 11 22000+).
+        int borderColor = isDark ? 0x002D2824 : 0x00E8E2DC; // COLORREF (0x00BBGGRR)
         _ = NativeMethods.DwmSetWindowAttribute(
             Handle,
             NativeMethods.DWMWA_BORDER_COLOR,
             ref borderColor,
             sizeof(int));
 
-        // Windows 11 22H2+ (Build 22621+): DWMWA_SYSTEMBACKDROP_TYPE
-        int backdropType = (_config.Glass.NativeBlurMaterial ?? "acrylic").ToLowerInvariant() switch
-        {
-            "mica" => NativeMethods.DWMSBT_MAINWINDOW,
-            "tabbed" => NativeMethods.DWMSBT_TABBEDWINDOW,
-            _ => NativeMethods.DWMSBT_TRANSIENTWINDOW // Acrylic frosted glass
-        };
-
-        int backdropHr = NativeMethods.DwmSetWindowAttribute(
+        // Disable behind-window desktop Acrylic so the desktop never bleeds through.
+        int backdropType = NativeMethods.DWMSBT_NONE;
+        _ = NativeMethods.DwmSetWindowAttribute(
             Handle,
             NativeMethods.DWMWA_SYSTEMBACKDROP_TYPE,
             ref backdropType,
             sizeof(int));
 
-        if (backdropHr == 0)
-        {
-            ActiveBlurBackendDescription = $"dwm-systembackdrop(type={backdropType},cornerPref={cornerPref},dark={isDark})";
-            return;
-        }
-
-        // Fallback for Windows 10 / Windows 11 21H2: SetWindowCompositionAttribute Acrylic
-        ApplyWin10AcrylicFallback(isDark);
-    }
-
-    private void ApplyWin10AcrylicFallback(bool isDark)
-    {
-        try
-        {
-            // ABGR tint: subtle dark obsidian or light porcelain frosted glaze
-            uint tint = isDark ? 0x9916100Eu : 0xB8FCF8F6u;
-            var accent = new NativeMethods.AccentPolicy
-            {
-                AccentState = NativeMethods.AccentState.ACCENT_ENABLE_ACRYLICBLURBEHIND,
-                AccentFlags = 2,
-                GradientColor = tint,
-                AnimationId = 0
-            };
-
-            int size = Marshal.SizeOf<NativeMethods.AccentPolicy>();
-            IntPtr ptr = Marshal.AllocHGlobal(size);
-            try
-            {
-                Marshal.StructureToPtr(accent, ptr, false);
-                var data = new NativeMethods.WindowCompositionAttributeData
-                {
-                    Attribute = NativeMethods.WindowCompositionAttribute.WCA_ACCENT_POLICY,
-                    SizeOfData = size,
-                    Data = ptr
-                };
-                _ = NativeMethods.SetWindowCompositionAttribute(Handle, ref data);
-                ActiveBlurBackendDescription = $"wca-acrylic-fallback(dark={isDark})";
-            }
-            finally
-            {
-                Marshal.FreeHGlobal(ptr);
-            }
-        }
-        catch
-        {
-            ActiveBlurBackendDescription = "solid-translucent-fallback";
-        }
+        ActiveBlurBackendDescription = $"antigravity-surface(cornerPref={cornerPref},dark={isDark})";
     }
 
     public void SetClickThrough(bool enabled)
@@ -282,8 +224,6 @@ public sealed class OverlayForm : Form
     {
         if (_isDismissing) return;
         _hasRevealed = true;
-        _isInStage4Transition = false;
-        _isInDesktopBlurFade = true;
 
         double seconds = Math.Max(0.18, durationMs / 1000.0);
         StartAnimation(seconds,
@@ -294,7 +234,6 @@ public sealed class OverlayForm : Form
             () =>
             {
                 if (_isDismissing) return;
-                _isInDesktopBlurFade = false;
                 Opacity = 1.0;
             });
     }
@@ -302,7 +241,6 @@ public sealed class OverlayForm : Form
     public void AnimateEnterAntigravity(int durationMs, Action onComplete)
     {
         if (_isDismissing) return;
-        _isInStage4Transition = true;
         TopMost = true;
 
         if (!_stayOpen)
@@ -317,19 +255,19 @@ public sealed class OverlayForm : Form
                 if (_isDismissing) return;
                 if (_stayOpen)
                 {
-                    Opacity = 1.0 - 0.12 * EaseOutExpoSoft(p);
+                    // Keep solid Antigravity interior surface in stay-open mode (no desktop bleed-through).
+                    Opacity = 1.0;
                 }
                 else
                 {
-                    // Synchronized with core/'s pure icon lift-and-melt dissolve.
-                    double windowFade = EaseInOutSine(Math.Max(0.0, (p - 0.14) / 0.86));
+                    // Single continuous cross-dissolve directly into Antigravity's live workspace.
+                    double windowFade = EaseInOutSine(Math.Max(0.0, (p - 0.10) / 0.90));
                     Opacity = Math.Clamp(1.0 - windowFade, 0.0, 1.0);
                 }
             },
             () =>
             {
                 if (_isDismissing) return;
-                _isInStage4Transition = false;
                 if (!_stayOpen)
                 {
                     Opacity = 0.0;
@@ -361,8 +299,6 @@ public sealed class OverlayForm : Form
     {
         _animTimer.Stop();
         _isDismissing = false;
-        _isInDesktopBlurFade = false;
-        _isInStage4Transition = false;
         _hasRevealed = true;
         SetClickThrough(false);
         TopMost = true;
