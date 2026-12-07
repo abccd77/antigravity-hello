@@ -6,6 +6,8 @@ description: Install, customize, preview, or uninstall Antigravity Hello v1.0 �
 
 # Antigravity Hello v1.0 — Apple-Style Welcome Experience for Google Antigravity
 
+![Antigravity Hello v1.0 — Apple-Style 3D Liquid Glass Welcome Preview](assets/preview.png)
+
 **Antigravity Hello (v1.0)** brings the iconic **Apple "hello" onboarding elegance** to Google Antigravity — rendered as volumetric **3D Liquid Glass** calligraphy and luminous antigravity motion floating seamlessly over your real frosted desktop, before dissolving directly into your Antigravity workspace.
 
 - **Version**: `1.0.0` (macOS 13+ Apple Silicon/Intel & Windows 10/11 x64)

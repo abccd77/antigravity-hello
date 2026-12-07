@@ -18,6 +18,12 @@
   <img src="https://img.shields.io/badge/Network-100%25%20Offline-FBBC05?style=flat-square" alt="100% Offline" />
 </p>
 
+<p>
+  <a href="https://abccd77.github.io/antigravity-hello/?demo=1">
+    <img src="skills/antigravity-hello/assets/preview.png" alt="Antigravity Hello v1.0 — Apple-Style 3D Liquid Glass Welcome Preview" width="840" />
+  </a>
+</p>
+
 </div>
 
 ---
