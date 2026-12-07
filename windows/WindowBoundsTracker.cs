@@ -20,7 +20,7 @@ public static class WindowBoundsTracker
         DefaultCentered
     }
 
-    public readonly record struct ResolvedBounds(Rectangle Bounds, BoundsSource Source);
+    public readonly record struct ResolvedBounds(Rectangle Bounds, BoundsSource Source, bool IsFullscreen);
 
     private sealed class PersistedWindowState
     {
@@ -44,9 +44,27 @@ public static class WindowBoundsTracker
         Path.Combine(ConfigLoader.UserConfigDirectory, "window-state.json");
 
     /// <summary>
-    /// Resolves initial window-scoped overlay bounds (NEVER fullscreen):
+    /// Returns true if the given window rectangle covers effectively the entire display (fullscreen).
+    /// </summary>
+    public static bool IsFullscreenRect(Rectangle rect)
+    {
+        var nativeRect = new NativeMethods.RECT
+        {
+            Left = rect.Left,
+            Top = rect.Top,
+            Right = rect.Right,
+            Bottom = rect.Bottom
+        };
+        IntPtr hMonitor = NativeMethods.MonitorFromRect(ref nativeRect, NativeMethods.MONITOR_DEFAULTTONEAREST);
+        Rectangle full = GetMonitorFullBounds(hMonitor);
+        if (full.Width <= 0 || full.Height <= 0) return false;
+        return rect.Width >= full.Width * 0.96 && rect.Height >= full.Height * 0.96;
+    }
+
+    /// <summary>
+    /// Resolves initial overlay bounds (supports both windowed and full-screen Antigravity):
     ///   1. Live on-screen Antigravity window -> exact pixel bounds (saved to window-state.json)
-    ///   2. Cached window-state.json -> clamped to monitor work area
+    ///   2. Cached window-state.json -> full monitor bounds if fullscreen, else clamped to monitor work area
     ///   3. Sleek centered desktop app window (~76% x ~80% of active monitor work area)
     /// </summary>
     public static ResolvedBounds ResolveInitialOverlayBounds(
@@ -55,15 +73,18 @@ public static class WindowBoundsTracker
         if (DetectLiveAntigravityWindowRect(target) is { } liveRect)
         {
             SaveWindowRect(liveRect);
-            return new ResolvedBounds(liveRect, BoundsSource.LiveAntigravity);
+            bool fullscreen = IsFullscreenRect(liveRect);
+            Rectangle finalRect = fullscreen ? ClampToVisibleMonitor(liveRect) : liveRect;
+            return new ResolvedBounds(finalRect, BoundsSource.LiveAntigravity, fullscreen);
         }
 
         if (LoadCachedWindowRect() is { } cachedRect)
         {
-            return new ResolvedBounds(ClampToVisibleMonitor(cachedRect), BoundsSource.CachedState);
+            bool fullscreen = IsFullscreenRect(cachedRect);
+            return new ResolvedBounds(ClampToVisibleMonitor(cachedRect), BoundsSource.CachedState, fullscreen);
         }
 
-        return new ResolvedBounds(DefaultCenteredWindowRect(), BoundsSource.DefaultCentered);
+        return new ResolvedBounds(DefaultCenteredWindowRect(), BoundsSource.DefaultCentered, false);
     }
 
     public static bool IsProcessMatchingTarget(
@@ -153,6 +174,13 @@ public static class WindowBoundsTracker
         };
 
         IntPtr hMonitor = NativeMethods.MonitorFromRect(ref nativeRect, NativeMethods.MONITOR_DEFAULTTONEAREST);
+
+        // Preserve full edge-to-edge monitor bounds when Antigravity was fullscreen.
+        if (IsFullscreenRect(rect))
+        {
+            return GetMonitorFullBounds(hMonitor);
+        }
+
         Rectangle work = GetMonitorWorkArea(hMonitor);
 
         int width = Math.Clamp(rect.Width, MinimumWindowWidth, work.Width);
@@ -296,6 +324,16 @@ public static class WindowBoundsTracker
             return info.rcWork.ToRectangle();
         }
         return Screen.PrimaryScreen?.WorkingArea ?? new Rectangle(0, 0, 1440, 860);
+    }
+
+    private static Rectangle GetMonitorFullBounds(IntPtr hMonitor)
+    {
+        var info = new NativeMethods.MONITORINFO { cbSize = Marshal.SizeOf<NativeMethods.MONITORINFO>() };
+        if (hMonitor != IntPtr.Zero && NativeMethods.GetMonitorInfoW(hMonitor, ref info))
+        {
+            return info.rcMonitor.ToRectangle();
+        }
+        return Screen.PrimaryScreen?.Bounds ?? new Rectangle(0, 0, 1920, 1080);
     }
 
     private static double VisibleMonitorCoverageRatio(Rectangle rect)

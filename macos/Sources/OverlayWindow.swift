@@ -224,6 +224,7 @@ final class OverlayWindow: NSWindow {
     static let defaultCornerRadius: CGFloat = 16.0
 
     private(set) var resolvedCornerRadius: CGFloat = OverlayWindow.defaultCornerRadius
+    private let isFullscreen: Bool
     private let visualEffectView: NSVisualEffectView
     private let satinGlassView: MinimalistSatinGlassView
     private let webContainerView: NSView
@@ -266,8 +267,9 @@ final class OverlayWindow: NSWindow {
         return "frameView=\(frameViewName) cornerRadius=\(resolvedCornerRadius) hasCornerMask=\(hasCornerMask) titlebarHidden=\(titlebarHidden)"
     }
 
-    init(config: AppConfig, initialFrame: NSRect, stayOpen: Bool) {
+    init(config: AppConfig, initialFrame: NSRect, isFullscreen: Bool = false, stayOpen: Bool) {
         self.config = config
+        self.isFullscreen = isFullscreen
         self.stayOpen = stayOpen
 
         let contentBounds = NSRect(origin: .zero, size: initialFrame.size)
@@ -275,22 +277,24 @@ final class OverlayWindow: NSWindow {
         self.satinGlassView = MinimalistSatinGlassView(frame: contentBounds)
         self.webContainerView = NSView(frame: contentBounds)
 
-        // Native macOS `[.titled, .fullSizeContentView]` (`NSThemeFrame`) matching Antigravity's
-        // exact macOS 26 rounded window chrome (`cornerRadius = 16.0`, `_cornerMask != nil`),
-        // paired strictly with `NSVisualEffectView` + anti-aliased rounded `maskImage` (ZERO CGS
-        // rectangular blur bleed at any corner!).
+        // Fullscreen uses a true edge-to-edge `.borderless` window above menu bar & dock;
+        // Windowed mode uses native `[.titled, .fullSizeContentView]` matching macOS rounded chrome.
+        let styleMask: NSWindow.StyleMask = isFullscreen ? [.borderless] : [.titled, .fullSizeContentView]
         super.init(
             contentRect: initialFrame,
-            styleMask: [.titled, .fullSizeContentView],
+            styleMask: styleMask,
             backing: .buffered,
             defer: false
         )
 
         configureWindow(frame: initialFrame)
-        self.resolvedCornerRadius = detectSystemThemeFrameCornerRadius()
+        self.resolvedCornerRadius = isFullscreen ? 0.0 : detectSystemThemeFrameCornerRadius()
         self.glassRimView = GlassRimBorderView(frame: contentBounds, cornerRadius: self.resolvedCornerRadius)
+        self.glassRimView.isHidden = isFullscreen
         configureViewHierarchy()
-        hideNativeTitlebarChrome()
+        if !isFullscreen {
+            hideNativeTitlebarChrome()
+        }
         applyThemeAppearance(config.theme)
     }
 
@@ -336,13 +340,13 @@ final class OverlayWindow: NSWindow {
         setFrame(targetFrame, display: false)
         isOpaque = false
         backgroundColor = .clear
-        hasShadow = true
+        hasShadow = !isFullscreen
         isReleasedWhenClosed = false
         ignoresMouseEvents = false
         hidesOnDeactivate = false
 
-        // Float cleanly above activating Antigravity windows during Stage 4 translucent settle.
-        level = .statusBar
+        // Float above menu bar & fullscreen spaces when fullscreen; above activating windows when windowed.
+        level = isFullscreen ? .screenSaver : .statusBar
         collectionBehavior = [
             .canJoinAllSpaces,
             .fullScreenAuxiliary,
@@ -377,7 +381,7 @@ final class OverlayWindow: NSWindow {
         visualEffectView.layer?.cornerRadius = resolvedCornerRadius
         visualEffectView.layer?.cornerCurve = .continuous
         visualEffectView.layer?.masksToBounds = true
-        visualEffectView.maskImage = Self.makeRoundedMaskImage(cornerRadius: resolvedCornerRadius)
+        visualEffectView.maskImage = resolvedCornerRadius > 0.5 ? Self.makeRoundedMaskImage(cornerRadius: resolvedCornerRadius) : nil
         visualEffectView.alphaValue = 1.0
 
         // Layer 2b: Whisper-clean minimalist satin glaze + radial gallery vignette + 1.6% silk grain.
@@ -625,7 +629,7 @@ final class OverlayWindow: NSWindow {
         guard !isDismissing else { return }
         isInStage4Transition = true
         visualEffectView.state = .active
-        level = .statusBar
+        level = isFullscreen ? .screenSaver : .statusBar
 
         if !stayOpen {
             ignoresMouseEvents = true
@@ -682,14 +686,16 @@ final class OverlayWindow: NSWindow {
         isInStage4Transition = false
         hasRevealedWindow = true
         ignoresMouseEvents = false
-        level = .statusBar
+        level = isFullscreen ? .screenSaver : .statusBar
         visualEffectView.state = .active
         visualEffectView.alphaValue = 1.0
         satinGlassView.alphaValue = 1.0
         glassRimView.alphaValue = 1.0
         hintPill?.alphaValue = 0.0
         alphaValue = 0.0
-        hideNativeTitlebarChrome()
+        if !isFullscreen {
+            hideNativeTitlebarChrome()
+        }
         makeKeyAndOrderFront(nil)
     }
 

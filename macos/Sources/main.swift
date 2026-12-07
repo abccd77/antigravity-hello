@@ -112,6 +112,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WebHostControllerDeleg
         let window = OverlayWindow(
             config: options.config,
             initialFrame: resolvedBounds.rect,
+            isFullscreen: resolvedBounds.isFullscreen,
             stayOpen: options.stayOpen
         )
         if options.smokeTest {

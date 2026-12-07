@@ -15,6 +15,7 @@ namespace AntigravityHello;
 public sealed class OverlayForm : Form
 {
     private readonly AppConfig _config;
+    private readonly bool _isFullscreen;
     private bool _stayOpen;
     private readonly Stopwatch _animClock = new();
     private readonly System.Windows.Forms.Timer _animTimer;
@@ -41,9 +42,10 @@ public sealed class OverlayForm : Form
     public event Action? PauseToggleRequested;
     public event Action? OpenSettingsRequested;
 
-    public OverlayForm(AppConfig config, Rectangle initialBounds, bool stayOpen)
+    public OverlayForm(AppConfig config, Rectangle initialBounds, bool stayOpen, bool isFullscreen = false)
     {
         _config = config;
+        _isFullscreen = isFullscreen;
         _stayOpen = stayOpen;
 
         FormBorderStyle = FormBorderStyle.None;
@@ -168,22 +170,25 @@ public sealed class OverlayForm : Form
             ? Color.FromArgb(19, 21, 27)
             : Color.FromArgb(246, 248, 252);
 
-        // Windows 11 native rounded corners (8px continuous corner preference).
-        int cornerPref = NativeMethods.DWMWCP_ROUND;
+        // Windows 11 native rounded corners for windowed mode; sharp edge-to-edge for fullscreen.
+        int cornerPref = _isFullscreen ? NativeMethods.DWMWCP_DONOTROUND : NativeMethods.DWMWCP_ROUND;
         int cornerHr = NativeMethods.DwmSetWindowAttribute(
             Handle,
             NativeMethods.DWMWA_WINDOW_CORNER_PREFERENCE,
             ref cornerPref,
             sizeof(int));
-        ResolvedCornerRadiusPx = cornerHr == 0 ? 8 : 0;
+        ResolvedCornerRadiusPx = (!_isFullscreen && cornerHr == 0) ? 8 : 0;
 
-        // Subtle hairline border matching theme (Windows 11 22000+).
-        int borderColor = isDark ? 0x002D2824 : 0x00E8E2DC; // COLORREF (0x00BBGGRR)
-        _ = NativeMethods.DwmSetWindowAttribute(
-            Handle,
-            NativeMethods.DWMWA_BORDER_COLOR,
-            ref borderColor,
-            sizeof(int));
+        // Subtle hairline border matching theme in windowed mode (Windows 11 22000+).
+        if (!_isFullscreen)
+        {
+            int borderColor = isDark ? 0x002D2824 : 0x00E8E2DC; // COLORREF (0x00BBGGRR)
+            _ = NativeMethods.DwmSetWindowAttribute(
+                Handle,
+                NativeMethods.DWMWA_BORDER_COLOR,
+                ref borderColor,
+                sizeof(int));
+        }
 
         // Disable behind-window desktop Acrylic so the desktop never bleeds through.
         int backdropType = NativeMethods.DWMSBT_NONE;

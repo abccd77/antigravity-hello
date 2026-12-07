@@ -68,7 +68,11 @@ internal sealed class SplashApplicationContext : ApplicationContext
             Console.WriteLine($"[smoke-test] windowRect=({r.X}, {r.Y}, {r.Width}, {r.Height}) source={resolvedBounds.Source}");
         }
 
-        var overlayForm = new OverlayForm(_options.Config, resolvedBounds.Bounds, _options.StayOpen);
+        var overlayForm = new OverlayForm(
+            _options.Config,
+            resolvedBounds.Bounds,
+            _options.StayOpen,
+            resolvedBounds.IsFullscreen);
         overlayForm.UserDismissRequested += HandleUserDismiss;
         overlayForm.ReplayRequested += TriggerReplay;
         overlayForm.PauseToggleRequested += () => _webHost?.TogglePause();

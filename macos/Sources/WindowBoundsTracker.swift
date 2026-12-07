@@ -18,6 +18,7 @@ enum WindowBoundsTracker {
     struct ResolvedBounds {
         let rect: NSRect
         let source: BoundsSource
+        let isFullscreen: Bool
     }
 
     private struct PersistedWindowState: Codable {
@@ -149,24 +150,35 @@ enum WindowBoundsTracker {
         return maxIntersectionArea / totalArea
     }
 
-    /// Resolves the initial window-scoped overlay bounds (NEVER full-screen `screen.frame`):
+    /// Returns true if `rect` covers effectively the entire display frame (native macOS Fullscreen).
+    static func isFullscreenRect(_ rect: NSRect) -> Bool {
+        guard let screen = bestScreen(for: rect) ?? activeScreen() else { return false }
+        let frame = screen.frame
+        guard frame.width > 0, frame.height > 0 else { return false }
+        return rect.width >= frame.width * 0.96 && rect.height >= frame.height * 0.96
+    }
+
+    /// Resolves the initial overlay bounds:
     /// 1. Live on-screen Antigravity window -> exact NSRect (and saved to `window-state.json`).
-    /// 2. Cached `window-state.json` rect -> clamped to visible screen.
+    /// 2. Cached `window-state.json` rect -> snapped to full `screen.frame` if fullscreen, else clamped to `visibleFrame`.
     /// 3. Default sleek centered macOS app window (~76% x ~80% of `visibleFrame`, ~1240x800).
     static func resolveInitialOverlayBounds(
         target: AppConfig.LaunchTargetConfig.MacOSLaunchTarget
     ) -> ResolvedBounds {
         if let liveRect = detectLiveAntigravityWindowRect(target: target) {
             saveWindowRect(liveRect)
-            return ResolvedBounds(rect: liveRect, source: .liveAntigravity)
+            let fullscreen = isFullscreenRect(liveRect)
+            let finalRect = fullscreen ? (bestScreen(for: liveRect)?.frame ?? liveRect) : liveRect
+            return ResolvedBounds(rect: finalRect, source: .liveAntigravity, isFullscreen: fullscreen)
         }
 
         if let cachedRect = loadCachedWindowRect() {
+            let fullscreen = isFullscreenRect(cachedRect)
             let clamped = clampToVisibleScreen(cachedRect)
-            return ResolvedBounds(rect: clamped, source: .cachedState)
+            return ResolvedBounds(rect: clamped, source: .cachedState, isFullscreen: fullscreen)
         }
 
-        return ResolvedBounds(rect: defaultCenteredWindowRect(), source: .defaultCentered)
+        return ResolvedBounds(rect: defaultCenteredWindowRect(), source: .defaultCentered, isFullscreen: false)
     }
 
     /// Sleek centered macOS application window rect (~76% x ~80% of active screen `visibleFrame`,
@@ -180,11 +192,17 @@ enum WindowBoundsTracker {
         return NSRect(x: originX, y: originY, width: targetWidth, height: targetHeight)
     }
 
-    /// Clamps a persisted window rect cleanly into the best-matching screen's `visibleFrame`.
+    /// Clamps a persisted window rect cleanly into the best-matching screen's `visibleFrame`,
+    /// or snaps edge-to-edge to `screen.frame` when the cached window was in native Fullscreen.
     static func clampToVisibleScreen(_ rect: NSRect) -> NSRect {
         let targetScreen = bestScreen(for: rect) ?? activeScreen()
-        guard let visible = targetScreen?.visibleFrame else { return rect }
+        guard let screen = targetScreen else { return rect }
 
+        if isFullscreenRect(rect) {
+            return screen.frame
+        }
+
+        let visible = screen.visibleFrame
         let clampedWidth = min(max(rect.width, minimumWindowWidth), visible.width)
         let clampedHeight = min(max(rect.height, minimumWindowHeight), visible.height)
 
@@ -200,7 +218,7 @@ enum WindowBoundsTracker {
         var best: NSScreen?
         var bestArea: CGFloat = 0
         for screen in NSScreen.screens {
-            let inter = screen.visibleFrame.intersection(rect)
+            let inter = screen.frame.intersection(rect)
             if !inter.isNull {
                 let area = inter.width * inter.height
                 if area > bestArea {
