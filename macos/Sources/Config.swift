@@ -276,6 +276,8 @@ struct RuntimeOptions {
     var forceLaunch: Bool = false
     var stayOpen: Bool = false
     var daemonMode: Bool = false
+    var registerLoginItem: Bool = false
+    var unregisterLoginItem: Bool = false
     var smokeTest: Bool = false
     var customCoreDir: URL? = nil
     var showHelp: Bool = false
@@ -311,6 +313,9 @@ struct RuntimeOptions {
       --launch              Force launching Antigravity even when --demo is set
       --config <path>       Load explicit JSON config file
       --core-dir <path>     Override path to core/ web engine directory
+      --daemon              Run silently in background companion mode
+      --register-login-item Register native macOS Login Item (SMAppService) and exit
+      --unregister-login-item Unregister native macOS Login Item and exit
       --smoke-test          Verify bridge:ready and exit cleanly with code 0
       -h, --help            Print this help message
 
@@ -340,6 +345,8 @@ enum ConfigLoader {
         var cliForceLaunch = false
         var cliStayOpen = false
         var cliDaemon = false
+        var cliRegisterLoginItem = false
+        var cliUnregisterLoginItem = false
         var cliSmokeTest = false
         var cliCoreDir: URL?
         var showHelp = false
@@ -386,6 +393,10 @@ enum ConfigLoader {
                 cliStayOpen = true
             case "--daemon":
                 cliDaemon = true
+            case "--register-login-item":
+                cliRegisterLoginItem = true
+            case "--unregister-login-item":
+                cliUnregisterLoginItem = true
             case "--smoke-test":
                 cliSmokeTest = true
             case "-h", "--help":
@@ -447,6 +458,8 @@ enum ConfigLoader {
             forceLaunch: cliForceLaunch,
             stayOpen: cliStayOpen,
             daemonMode: cliDaemon,
+            registerLoginItem: cliRegisterLoginItem,
+            unregisterLoginItem: cliUnregisterLoginItem,
             smokeTest: cliSmokeTest,
             customCoreDir: cliCoreDir,
             showHelp: showHelp

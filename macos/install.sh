@@ -120,41 +120,33 @@ else
   echo "[install] Preserved existing user config: ${CONFIG_FILE}"
 fi
 
-# 5. Install & start lightweight LaunchAgent daemon (watches cold launches of official Antigravity
-#    via public NSWorkspace.didLaunchApplicationNotification + hosts the subtle corner button).
-LAUNCH_AGENTS_DIR="${HOME}/Library/LaunchAgents"
-PLIST_PATH="${LAUNCH_AGENTS_DIR}/io.antigravity-hello.daemon.plist"
-mkdir -p "${LAUNCH_AGENTS_DIR}"
+# 5. Clean up any legacy LaunchAgent plist from v1.0.2 or earlier (avoids macOS BTM
+#    "Unknown Developer / Background Activity" repeated notification banners).
+LEGACY_PLIST_PATH="${HOME}/Library/LaunchAgents/io.antigravity-hello.daemon.plist"
+if [[ -f "${LEGACY_PLIST_PATH}" ]]; then
+  echo "[install] Removing legacy LaunchAgent plist..."
+  launchctl bootout "gui/$(id -u)" "${LEGACY_PLIST_PATH}" >/dev/null 2>&1 || launchctl unload -w "${LEGACY_PLIST_PATH}" >/dev/null 2>&1 || true
+  rm -f "${LEGACY_PLIST_PATH}"
+fi
 
-launchctl bootout "gui/$(id -u)" "${PLIST_PATH}" >/dev/null 2>&1 || true
+# Stop any previously running AntigravityHello daemon before starting the new build
+pkill -f "/AntigravityHello.app/Contents/MacOS/AntigravityHello" >/dev/null 2>&1 || true
+sleep 0.2
 
-cat > "${PLIST_PATH}" <<EOF
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-  <key>Label</key>
-  <string>io.antigravity-hello.daemon</string>
-  <key>ProgramArguments</key>
-  <array>
-    <string>${INSTALL_APP}/Contents/MacOS/AntigravityHello</string>
-    <string>--daemon</string>
-  </array>
-  <key>RunAtLoad</key>
-  <true/>
-  <key>KeepAlive</key>
-  <true/>
-  <key>ProcessType</key>
-  <string>Interactive</string>
-</dict>
-</plist>
-EOF
+# 6. Register native macOS 13+ Login Item via SMAppService.mainApp ("Open at Login")
+LOGIN_ITEM_STATUS="registered (native Open at Login)"
+if ! "${INSTALL_APP}/Contents/MacOS/AntigravityHello" --register-login-item; then
+  LOGIN_ITEM_STATUS="skipped (you can add AntigravityHello in System Settings -> Login Items)"
+fi
 
-launchctl bootstrap "gui/$(id -u)" "${PLIST_PATH}" >/dev/null 2>&1 || launchctl load -w "${PLIST_PATH}" >/dev/null 2>&1 || true
+# 7. Start lightweight background companion daemon for the current session immediately
+open -gj -a "${INSTALL_APP}" --args --daemon >/dev/null 2>&1 || \
+  nohup "${INSTALL_APP}/Contents/MacOS/AntigravityHello" --daemon >/dev/null 2>&1 &
 
 echo ""
 echo "[install] AntigravityHello installed successfully!"
-echo "  App:    ${INSTALL_APP}"
-echo "  Daemon: ${PLIST_PATH} (active)"
-echo "  Config: ${CONFIG_FILE}"
-echo "  Launch: open \"${INSTALL_APP}\" (or simply cold-launch official Antigravity!)"
+echo "  App:        ${INSTALL_APP}"
+echo "  Login Item: ${LOGIN_ITEM_STATUS}"
+echo "  Daemon:     active for current session"
+echo "  Config:     ${CONFIG_FILE}"
+echo "  Launch:     open \"${INSTALL_APP}\" (or simply cold-launch official Antigravity!)"

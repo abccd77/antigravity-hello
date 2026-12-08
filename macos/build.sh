@@ -29,6 +29,7 @@ mkdir -p "${MACOS_DIR}" "${RESOURCES_DIR}"
   -framework CoreGraphics \
   -framework WebKit \
   -framework QuartzCore \
+  -framework ServiceManagement \
   -o "${BINARY_PATH}" \
   "${SOURCES_DIR}/Config.swift" \
   "${SOURCES_DIR}/AntigravityLauncher.swift" \

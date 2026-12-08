@@ -1,5 +1,7 @@
 import AppKit
+import Carbon
 import Foundation
+import ServiceManagement
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, WebHostControllerDelegate {
@@ -42,10 +44,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WebHostControllerDeleg
         }
         self.coreDirURL = coreDir
 
-        // Background daemon mode (--daemon via LaunchAgent):
+        // Background daemon mode (--daemon or launched automatically via native macOS Login Item):
         // Stays quietly alive, shows the subtle corner button whenever Antigravity is frontmost,
         // and automatically plays the splash animation on every cold launch of official Antigravity!
-        if options.daemonMode {
+        if options.daemonMode || Self.wasLaunchedAsLoginItem() {
+            options.daemonMode = true
             for inst in otherRunningHelloInstances() {
                 inst.terminate()
             }
@@ -82,6 +85,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WebHostControllerDeleg
         }
 
         presentOverlaySession(coreDir: coreDir)
+    }
+
+    private static func wasLaunchedAsLoginItem() -> Bool {
+        guard let event = NSAppleEventManager.shared().currentAppleEvent else {
+            return false
+        }
+        return event.eventID == kAEOpenApplication
+            && event.paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue == keyAELaunchedAsLogInItem
     }
 
     private func otherRunningHelloInstances() -> [NSRunningApplication] {
@@ -614,6 +625,29 @@ func runMain() {
     if options.showHelp {
         print(RuntimeOptions.helpText)
         exit(0)
+    }
+
+    if options.registerLoginItem {
+        do {
+            try SMAppService.mainApp.register()
+            print("[antigravity-hello] Registered native macOS Login Item (status=\(SMAppService.mainApp.status.rawValue)).")
+            exit(0)
+        } catch {
+            fputs("[antigravity-hello] Warning: Failed to register native Login Item: \(error.localizedDescription)\n", stderr)
+            exit(1)
+        }
+    }
+
+    if options.unregisterLoginItem {
+        do {
+            try SMAppService.mainApp.unregister()
+            print("[antigravity-hello] Unregistered native macOS Login Item.")
+            exit(0)
+        } catch {
+            // Ignore already-unregistered errors cleanly
+            print("[antigravity-hello] Login Item unregister skipped: \(error.localizedDescription)")
+            exit(0)
+        }
     }
 
     let app = NSApplication.shared

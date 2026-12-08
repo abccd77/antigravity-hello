@@ -32,12 +32,24 @@ EOF
   esac
 done
 
+# Remove legacy LaunchAgent plist (from v1.0.2 or earlier) if present
 PLIST_PATH="${HOME}/Library/LaunchAgents/io.antigravity-hello.daemon.plist"
 if [[ -f "${PLIST_PATH}" ]]; then
-  echo "[uninstall] Stopping and removing LaunchAgent daemon..."
+  echo "[uninstall] Stopping and removing legacy LaunchAgent daemon..."
   launchctl bootout "gui/$(id -u)" "${PLIST_PATH}" >/dev/null 2>&1 || launchctl unload -w "${PLIST_PATH}" >/dev/null 2>&1 || true
   rm -f "${PLIST_PATH}"
 fi
+
+# Unregister native macOS Login Item before deleting the app bundle
+for APP_PATH in "/Applications/AntigravityHello.app" "${HOME}/Applications/AntigravityHello.app"; do
+  if [[ -x "${APP_PATH}/Contents/MacOS/AntigravityHello" ]]; then
+    "${APP_PATH}/Contents/MacOS/AntigravityHello" --unregister-login-item >/dev/null 2>&1 || true
+  fi
+done
+
+# Stop any running AntigravityHello background companion process
+pkill -f "/AntigravityHello.app/Contents/MacOS/AntigravityHello" >/dev/null 2>&1 || true
+sleep 0.2
 
 REMOVED=0
 for APP_PATH in "/Applications/AntigravityHello.app" "${HOME}/Applications/AntigravityHello.app"; do
